@@ -1,6 +1,34 @@
 import os
 from collections import defaultdict
 
+def categorize_files(file_list, compare_list):
+    """
+    Categorizes files into 'new_file' and 'update_file' based on their presence in the original file list.
+
+    Args:
+        file_list (list): List of existing files.
+        compare_list (list): List of files to compare against.
+
+    Returns:
+        dict: A dictionary with keys 'new_file' and 'update_file'.
+    """
+    # Convert file_list to a set for faster lookup
+    existing_files = set(file_list)
+
+    # Categorize files
+    result = {
+        'new_file': [],
+        'update_file': []
+    }
+    for file in compare_list:
+        if file in existing_files:
+            result['update_file'].append(file)
+        else:
+            result['new_file'].append(file)
+    
+    return result
+
+
 def create_source_file(file_path, content, append=True):
     """
     Creates a new source file with the given content at the specified path.
@@ -85,7 +113,6 @@ def get_all_py_files(directory_path):
                 py_files.append(os.path.join(root, file))
     return py_files
 
-import os
 
 def get_all_source_files(directory_path, extensions=None):
     """

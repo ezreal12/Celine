@@ -9,10 +9,8 @@ def get_code_list_agent(llm):
 
         <|start_header_id|>system<|end_header_id|>
 
-        You are an assistant designed to analyze a developer's plan and categorize source files into new files to be created and existing files to be updated.
-
-        Refer to the developer's plan and return a list of files to be newly created under the key "new_file" as an array.
-        Return a list of files that need modification under the key "update_file" as an array.
+        You are a helper who analyzes the developer's plan and submits a list of source files that need work.
+        You refer to the developer's plan and return a list of files that need work as an array under the key “file_list”.
         Please write all file names as full paths including all parent directories.
         Your response must be in JSON format.
         Do not include any unnecessary information or explanations outside of the required JSON structure.
