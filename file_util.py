@@ -1,6 +1,40 @@
 import os
 from collections import defaultdict
 
+def remove_newlines(input_string):
+    """
+    Removes all newline (\n) and carriage return (\r) characters from the input string.
+
+    Args:
+        input_string (str): The input string to process.
+
+    Returns:
+        str: The string with all newline and carriage return characters removed.
+    """
+    return input_string.replace('\n', '').replace('\r', '')
+
+
+def extract_text_between_backticks(input_string):
+    """
+    Extracts text between the first and second occurrences of ``` in the input string.
+    If there are fewer than two ``` sequences, removes all ``` from the string.
+
+    Args:
+        input_string (str): The input string to process.
+
+    Returns:
+        str: Extracted text between the first and second ``` if present; otherwise, the string with ``` removed.
+    """
+    split_parts = input_string.split('```')
+
+    if len(split_parts) > 2:
+        # Return text between the first and second ```.
+        return split_parts[1]
+    else:
+        # Remove all ``` if there are fewer than two occurrences.
+        return input_string.replace('```', '')
+
+
 def categorize_files(file_list, compare_list):
     """
     Categorizes files into 'new_file' and 'update_file' based on their presence in the original file list.
@@ -167,3 +201,29 @@ def get_all_source_files(directory_path, extensions=None):
             if any(file.endswith(ext) for ext in extensions):
                 source_files.append(os.path.join(root, file))
     return source_files
+
+def read_file_to_string(file_path):
+    """
+    Reads the content of a file and returns it as a string.
+
+    Args:
+        file_path (str): The absolute path of the file to read.
+
+    Returns:
+        str: The content of the file as a string.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+        ValueError: If the file path is not an absolute path.
+    """
+    # Check if the path is absolute
+    if not os.path.isabs(file_path):
+        raise ValueError("The file path must be an absolute path.")
+
+    # Check if the file exists
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"The file '{file_path}' does not exist.")
+
+    # Read and return the content of the file
+    with open(file_path, 'r', encoding='utf-8') as file:
+        return file.read()

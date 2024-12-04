@@ -3,7 +3,7 @@ from langchain_community.chat_models import ChatOllama
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
 import file_util
-import master_agent, code_listup_agent, new_code_agent
+import master_agent, code_listup_agent, new_code_agent, code_read_agent
 import datetime
 
 def log(msg):
@@ -17,23 +17,56 @@ llama3_json = ChatOllama(model="llama3", format='json', temperature=0)
 master_agent = master_agent.get_master_agent_chain(llama3)
 code_listup_agent = code_listup_agent.get_code_list_agent(llama3)
 new_code_agent = new_code_agent.get_new_code_agent_chain(llama3)
+code_read_agent = code_read_agent.get_code_read_chain(llama3)
 # State Definition
 class GraphState(TypedDict):
+    project_doc: str
     project_root: str
     order: str
-    list: str
     plan: str
     source_file: List[str]
     new_file: List[str]
     update_file: List[str]
 
+def print_state(state):
+    log("Current State Contents:")
+    print("-" * 50)
+    for key, value in state.items():
+        print(f"📌 {key}:")
+        if isinstance(value, list):
+            if not value:
+                print("   Empty list")
+            else:
+                for item in value:
+                    print(f"   • {item}")
+        else:
+            if value:
+                print(f"   {value}")
+            else:
+                print("   Empty")
+    print("-" * 50)
 
+
+def read_file(state):
+    log("read_file")
+    new_doc = ""
+    source_file = state["source_file"]
+    for file_path in source_file:
+        log(file_path)
+        file_str = file_util.read_file_to_string(file_path)
+        file_str = file_util.remove_newlines(file_str)
+        log(file_str)
+        new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
+        log(new_doc)
+    #log({"new_doc": new_doc})
+    return {"project_doc": new_doc}
+    
 def input_master(state):
     log("input_master")
     order = state["order"]
-    list = state["list"]
+    project_doc = state["project_doc"]
     project_root = state["project_root"]
-    plan = master_agent.invoke({"order": order, "list": list, "project_root": project_root})
+    plan = master_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root})
     return {"plan": plan}
 
 def code_listup(state):
@@ -58,27 +91,32 @@ def create_new_code(state):
     for file in new_file:
         log("create_new_code : " + file)
         new_code = new_code_agent.invoke({"file_name": file, "order": order, "plan": plan})
+        new_code = file_util.extract_text_between_backticks(new_code)
         file_util.create_source_file(file,new_code,False)
     log("create_new_code END ----------")
     return
 
 # Workflow Configuration
 workflow = StateGraph(GraphState)
+workflow.add_node("read_file", read_file)
 workflow.add_node("input_master", input_master)
 workflow.add_node("code_listup", code_listup)
 workflow.add_node("create_new_code", create_new_code)
+workflow.add_node("print_state", print_state)
 
-workflow.add_edge(START,"input_master")
+workflow.add_edge(START,"read_file")
+workflow.add_edge("read_file","input_master")
 workflow.add_edge("input_master","code_listup")
 workflow.add_edge("code_listup","create_new_code")
-workflow.add_edge("create_new_code", END)
+workflow.add_edge("create_new_code", "print_state")
+workflow.add_edge("print_state", END)
 
 bot = workflow.compile()
 
 # Execution Function
-def run_agent(order,file_list,file_list_str,project_root):
+def run_agent(order,file_list,project_root):
     log('run_agent')
-    output = bot.invoke({"order": order,"source_file": file_list,"list": file_list_str, "project_root": project_root})
+    output = bot.invoke({"order": order,"source_file": file_list,"project_root": project_root})
     return output
 
 # Test
@@ -87,8 +125,7 @@ if __name__ == "__main__":
     #project_path = input("파일 경로 입력: ").strip()
     project_path = '/home/ubuntu/test_dir'
     file_list = file_util.get_all_source_files(project_path)
-    file_list_str = file_util.group_py_files_by_directory(file_list)
     order_str = input("명령어 입력 : ").strip()
-    run_agent(order_str,file_list,file_list_str,project_path)
+    run_agent(order_str,file_list,project_path)
     #run_agent(order_str)
     
