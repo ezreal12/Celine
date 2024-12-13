@@ -62,8 +62,21 @@ def categorize_files(file_list, compare_list):
     
     return result
 
+def is_pass_source(input_string, max_length=10):
+    """
+    Checks if the input string contains "pass" and its length is less than the specified max_length.
 
-def create_source_file(file_path, content, append=True):
+    Args:
+        input_string (str): The string to check.
+        max_length (int, optional): The maximum allowed length for the string. Default is 10.
+
+    Returns:
+        bool: True if the string contains "pass" and its length is less than max_length, False otherwise.
+    """
+    return "pass" in input_string and len(input_string) < max_length
+
+
+def write_source_file(file_path, content, append=True):
     """
     Creates a new source file with the given content at the specified path.
     Ensures intermediate directories are created if they don't exist.

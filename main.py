@@ -3,7 +3,8 @@ from langchain_community.chat_models import ChatOllama
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
 import file_util
-import master_agent, code_listup_agent, new_code_agent, code_read_agent
+import master_agent, code_listup_agent, new_code_agent, code_fix_agent
+import code_read_agent, code_update_agent
 import datetime
 
 def log(msg):
@@ -11,12 +12,13 @@ def log(msg):
     print(f"[{timestamp}] {str(msg)}")
 
 # Define LLM
-llama3 = ChatOllama(model="llama3", temperature=0)
+llama3 = ChatOllama(model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
 llama3_json = ChatOllama(model="llama3", format='json', temperature=0)
-#coding_llm = ChatOllama(model="qwen2.5-coder", temperature=0)
 master_agent = master_agent.get_master_agent_chain(llama3)
 code_listup_agent = code_listup_agent.get_code_list_agent(llama3)
 new_code_agent = new_code_agent.get_new_code_agent_chain(llama3)
+code_update_agent = code_update_agent.get_update_code_agent_chain(llama3)
+code_fix_agent = code_fix_agent.get_fix_code_agent_chain(llama3)
 code_read_agent = code_read_agent.get_code_read_chain(llama3)
 # State Definition
 class GraphState(TypedDict):
@@ -83,6 +85,23 @@ def code_listup(state):
     log(result)
     return {"new_file": result['new_file'], "update_file": result['update_file']}
 
+def update_code(state):
+    log("update_code START ----------")
+    order = state["order"]
+    plan = state["plan"]
+    update_file = state["update_file"]
+    for file in update_file:
+        log("update_code : " + file)
+        file_text = file_util.read_file_to_string(file)
+        new_code = code_update_agent.invoke({"file_name": file, "order": order, "plan": plan,"file_text": file_text})
+        log({file: new_code})
+        if file_util.is_pass_source(new_code) is True:
+            continue
+        new_code = file_util.extract_text_between_backticks(new_code)
+        file_util.write_source_file(file,new_code,False)
+    log("update_code END ----------")
+    return
+
 def create_new_code(state):
     log("create_new_code START ----------")
     order = state["order"]
@@ -91,9 +110,26 @@ def create_new_code(state):
     for file in new_file:
         log("create_new_code : " + file)
         new_code = new_code_agent.invoke({"file_name": file, "order": order, "plan": plan})
+        log({file: new_code})
         new_code = file_util.extract_text_between_backticks(new_code)
-        file_util.create_source_file(file,new_code,False)
+        file_util.write_source_file(file,new_code,False)
     log("create_new_code END ----------")
+    return
+
+def fix_code(state):
+    log("fix_code START ----------")
+    order = state["order"]
+    plan = state["plan"]
+    sorce_list = state["new_file"] + state["update_file"]
+    for file in sorce_list:
+        file_text = file_util.read_file_to_string(file)
+        new_code = code_fix_agent.invoke({"file_name": file, "order": order, "plan": plan,"file_text": file_text})
+        log({file: new_code})
+        if file_util.is_pass_source(new_code) is True:
+            continue
+        new_code = file_util.extract_text_between_backticks(new_code)
+        file_util.write_source_file(file,new_code,True)
+    log("fix_code END ----------")
     return
 
 # Workflow Configuration
@@ -102,13 +138,17 @@ workflow.add_node("read_file", read_file)
 workflow.add_node("input_master", input_master)
 workflow.add_node("code_listup", code_listup)
 workflow.add_node("create_new_code", create_new_code)
+workflow.add_node("update_code", update_code)
+workflow.add_node("fix_code", fix_code)
 workflow.add_node("print_state", print_state)
 
 workflow.add_edge(START,"read_file")
 workflow.add_edge("read_file","input_master")
 workflow.add_edge("input_master","code_listup")
 workflow.add_edge("code_listup","create_new_code")
-workflow.add_edge("create_new_code", "print_state")
+workflow.add_edge("create_new_code", "update_code")
+workflow.add_edge("update_code", "fix_code")
+workflow.add_edge("fix_code", "print_state")
 workflow.add_edge("print_state", END)
 
 bot = workflow.compile()
