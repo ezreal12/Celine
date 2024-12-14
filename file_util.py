@@ -1,4 +1,5 @@
 import os
+import datetime
 from collections import defaultdict
 
 def remove_newlines(input_string):
@@ -18,21 +19,29 @@ def extract_text_between_backticks(input_string):
     """
     Extracts text between the first and second occurrences of ``` in the input string.
     If there are fewer than two ``` sequences, removes all ``` from the string.
+    Additionally, removes everything before the first newline character (inclusive).
 
     Args:
         input_string (str): The input string to process.
 
     Returns:
-        str: Extracted text between the first and second ``` if present; otherwise, the string with ``` removed.
+        str: Extracted text after processing.
     """
+    # Split by ``` and check for two or more occurrences
     split_parts = input_string.split('```')
 
     if len(split_parts) > 2:
-        # Return text between the first and second ```.
-        return split_parts[1]
+        # Extract text between the first and second ``` occurrences
+        result = split_parts[1]
     else:
-        # Remove all ``` if there are fewer than two occurrences.
-        return input_string.replace('```', '')
+        # Remove all ``` if there are fewer than two occurrences
+        result = input_string.replace('```', '')
+
+    # Remove text before and including the first newline character
+    if '\n' in result:
+        result = result.split('\n', 1)[1]
+
+    return result
 
 
 def categorize_files(file_list, compare_list):
@@ -240,3 +249,30 @@ def read_file_to_string(file_path):
     # Read and return the content of the file
     with open(file_path, 'r', encoding='utf-8') as file:
         return file.read()
+
+def save_to_log_file(content, directory="./logs"):
+    """
+    Saves the given content to a timestamped .txt file.
+
+    Args:
+        content (str or any): The content to save in the file. Non-string content will be converted to string.
+        directory (str, optional): The directory where the log file will be saved. Default is './logs'.
+
+    Returns:
+        str: The full path of the created log file.
+    """
+    import os
+
+    # Ensure the directory exists
+    if not os.path.exists(directory):
+        os.makedirs(directory)
+
+    # Create a timestamped filename
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    file_path = os.path.join(directory, f"log_{timestamp}.txt")
+
+    # Write content to the file
+    with open(file_path, 'w', encoding='utf-8') as file:
+        file.write(str(content))
+
+    return file_path
