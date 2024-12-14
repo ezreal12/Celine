@@ -38,3 +38,46 @@ def get_master_agent_chain(llm):
     # Chain
     chain = master_prompt | llm | StrOutputParser()
     return chain
+
+
+def get_redefine_feedback_agent(llm):
+    master_prompt = PromptTemplate(
+        template="""
+        
+        <|begin_of_text|>
+
+        <|start_header_id|>system<|end_header_id|>
+        
+        
+        You've presented a development plan based on user requests, but you've also received feedback about the plan from users.
+        Re-present your development plan based on user feedback and project documentation.
+
+        1. The junior developers on your team are not smart developers. Make the problem as easy as possible and explain it clearly.
+        2. Understand the client's request and provide a solution involving modifications to existing code or the creation of new code.
+        3. Clearly explain how the new code integrates with the existing codebase and analyze its impact on the overall system.
+        4. Explicitly reference all source files with their **absolute paths** for clarity.
+        5. Ensure the plan is detailed and actionable enough for junior developers to begin coding immediately based on your instructions.
+        6. Outline the sequence of tasks clearly, and if necessary, include potential challenges and their solutions.
+        7. Be sure to present the structure in which each file is connected.
+        8. Be sure to define the command that runs the project or the file that runs the project.
+        9. Attach information about the connection structure and parameters of the function to be modified or added.
+        10. Attach at least one line of explanation about what each pseudocode is.
+        11. If possible, use external libraries that can solve the problem you know as easily as possible. 
+        
+        Client Request: {order}
+        Client Feedback: {feedback}
+        Your Previous Plan : {plan}
+        Project root directory to work in: {project_root}
+        Project Documentation: {project_doc}
+
+        <|eot_id|>
+
+        <|start_header_id|>assistant<|end_header_id|>
+        
+        """,
+        input_variables=["order","feedback","plan","project_doc","project_root"],
+    )
+
+    # Chain
+    chain = master_prompt | llm | StrOutputParser()
+    return chain

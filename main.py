@@ -3,7 +3,7 @@ from langchain_community.chat_models import ChatOllama
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
 import file_util
-import master_agent, code_listup_agent, new_code_agent, code_fix_agent
+import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent
 import code_read_agent, code_update_agent
 import datetime
 
@@ -12,12 +12,14 @@ def log(msg):
     print(f"[{timestamp}] {str(msg)}")
 
 # Define LLM
+human_feedback = None
 base_url="http://125.246.247.248:11434"
 
 code_read_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:0.5b-instruct-q8_0", temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
-master_agent = master_agent.get_master_agent_chain(coder_common_llm)
+master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
+master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
 code_listup_agent = code_listup_agent.get_code_list_agent(coder_common_llm)
 new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
@@ -67,12 +69,36 @@ def read_file(state):
     return {"project_doc": new_doc}
     
 def input_master(state):
+    global human_feedback
     log("input_master")
     order = state["order"]
     project_doc = state["project_doc"]
     project_root = state["project_root"]
-    plan = master_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root})
+    if human_feedback is None:
+        plan = master_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root})
+    else:
+        old_plan = state.get("plan", "")
+        log("피드백 발견 "+ human_feedback)
+        plan = master_replan_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
     return {"plan": plan}
+
+
+def check_master_plan(state):
+    global human_feedback
+    log("check_master_plan START ----------")
+    plan = state["plan"]
+    print("---------- 플랜 시작 ----------")
+    print(plan)
+    print("---------- 플랜 종료 ----------")
+    user_input = input("피드백 입력(없을시 pass 입력) : ").strip()
+    
+    if user_input == "pass":
+        human_feedback = None
+        return "True"
+    else:
+        human_feedback = user_input
+        return "False"
+
 
 def code_listup(state):
     plan = state["plan"]
@@ -135,6 +161,8 @@ def fix_code(state):
     log("fix_code END ----------")
     return
 
+
+
 # Workflow Configuration
 workflow = StateGraph(GraphState)
 workflow.add_node("read_file", read_file)
@@ -147,11 +175,14 @@ workflow.add_node("print_state", print_state)
 
 workflow.add_edge(START,"read_file")
 workflow.add_edge("read_file","input_master")
-
-
-
-
-workflow.add_edge("input_master","code_listup")
+workflow.add_conditional_edges(
+    "input_master",
+    check_master_plan,
+    {
+        "True": "code_listup",
+        "False": "input_master"
+    }
+)
 workflow.add_edge("code_listup","create_new_code")
 workflow.add_edge("create_new_code", "update_code")
 workflow.add_edge("update_code", "fix_code")
