@@ -1,18 +1,60 @@
 import os
 import datetime
 from collections import defaultdict
+import pickle
 
-def remove_newlines(input_string):
+
+def save_object(obj, file_name, file_path="./docs"):
     """
-    Removes all newline (\n) and carriage return (\r) characters from the input string.
+    Serializes and saves an object to a file.
 
     Args:
-        input_string (str): The input string to process.
+        obj (any): The Python object to save.
+        file_path (str): The path of the directory where the file will be saved.
+        file_name (str): The name of the file to save.
 
     Returns:
-        str: The string with all newline and carriage return characters removed.
+        str: The full path of the saved file.
     """
-    return input_string.replace('\n', '').replace('\r', '')
+    # Ensure the directory exists
+    if not os.path.exists(file_path):
+        os.makedirs(file_path)
+
+    # Construct the full path for the file
+    full_path = os.path.join(file_path, file_name)
+
+    # Save the object using pickle
+    with open(full_path, 'wb') as file:
+        pickle.dump(obj, file)
+
+    return full_path
+
+def load_object(file_name, file_path="./docs"):
+    """
+    Loads and deserializes an object from a file.
+
+    Args:
+        file_name (str): The name of the file to load.
+        file_path (str): The path of the directory where the file is located.
+
+    Returns:
+        any: The deserialized Python object, or None if the file does not exist or cannot be read.
+    """
+    # Construct the full path
+    full_path = os.path.join(file_path, file_name)
+
+    # Check if the file exists
+    if not os.path.exists(full_path):
+        print(f"The file '{full_path}' does not exist.")
+        return None
+
+    try:
+        # Load the object using pickle
+        with open(full_path, 'rb') as file:
+            return pickle.load(file)
+    except (pickle.UnpicklingError, IOError, EOFError) as e:
+        print(f"Error reading the file '{full_path}': {e}")
+        return None
 
 
 def extract_text_between_backticks(input_string):

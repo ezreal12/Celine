@@ -2,7 +2,7 @@
 from langchain_community.chat_models import ChatOllama
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
-import file_util
+import file_util, str_util
 import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent
 import code_read_agent, code_update_agent
 import datetime
@@ -37,6 +37,7 @@ class GraphState(TypedDict):
     project_root: str
     order: str
     plan: str
+    need_read_file: bool
     source_file: List[str]
     new_file: List[str]
     update_file: List[str]
@@ -61,18 +62,27 @@ def print_state(state):
 
 
 def read_file(state):
-    log("read_file")
-    new_doc = ""
-    source_file = state["source_file"]
-    for file_path in source_file:
-        log(file_path)
-        file_str = file_util.read_file_to_string(file_path)
-        file_str = file_util.remove_newlines(file_str)
-        log(file_str)
-        new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
-        log(new_doc)
-    #log({"new_doc": new_doc})
-    return {"project_doc": new_doc}
+    old_doc = state.get("project_doc", None)
+    if old_doc is None:
+        log("read_file old_doc is None")
+        new_doc = ""
+        project_root = state["project_root"]
+        source_file = state["source_file"]
+        docs_file_name = str_util.replace_slashes(project_root)
+        for file_path in source_file:
+            log(file_path)
+            file_str = file_util.read_file_to_string(file_path)
+            file_str = str_util.remove_newlines(file_str)
+            log(file_str)
+            new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
+            log(new_doc)
+        file_util.save_object(new_doc,docs_file_name)
+        log("read_file New Create Docs File")
+        return {"project_doc": new_doc}
+    else:
+        log("read_file old_doc is not None")
+        return {"project_doc": old_doc}
+
     
 def input_master(state):
     global human_feedback
@@ -88,6 +98,21 @@ def input_master(state):
         plan = master_replan_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
     return {"plan": plan}
 
+
+def check_project_scan(state):
+    log("check_project_scan")
+    project_root = state["project_root"]
+    docs_file_name = str_util.replace_slashes(project_root)
+    old_doc = file_util.load_object(docs_file_name)
+    if old_doc is None:
+        return {"project_doc": None}
+    else:
+        print("이전에 작성된 프로젝트 문서가 있습니다.")
+        user_input = input("문서를 갱신하시겠습니까? (y/n) : ").strip()
+        if user_input.lower() == "y":
+            return {"project_doc": None}
+        else:
+            return {"project_doc": old_doc}
 
 def check_master_plan(state):
     global human_feedback
@@ -171,6 +196,7 @@ def fix_code(state):
 
 # Workflow Configuration
 workflow = StateGraph(GraphState)
+workflow.add_node("check_project_scan", check_project_scan)
 workflow.add_node("read_file", read_file)
 workflow.add_node("input_master", input_master)
 workflow.add_node("code_listup", code_listup)
@@ -179,7 +205,8 @@ workflow.add_node("update_code", update_code)
 workflow.add_node("fix_code", fix_code)
 workflow.add_node("print_state", print_state)
 
-workflow.add_edge(START,"read_file")
+workflow.add_edge(START,"check_project_scan")
+workflow.add_edge("check_project_scan","read_file")
 workflow.add_edge("read_file","input_master")
 workflow.add_conditional_edges(
     "input_master",
