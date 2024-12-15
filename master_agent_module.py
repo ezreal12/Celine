@@ -4,12 +4,7 @@ from langchain_core.output_parsers import StrOutputParser
 def get_master_agent_chain(llm):
     master_prompt = PromptTemplate(
         template="""
-        
-        <|begin_of_text|>
-
-        <|start_header_id|>system<|end_header_id|>
-        
-        
+ 
         You are an experienced software engineer and development team leader. Your role will be to review specifications of project source files and write detailed development plans in pseudo-code to meet customer requests. If possible, use external libraries that can solve the problem you know as easily as possible. Write an execution plan in pseudocode that meets the following criteria:
 
         1. The junior developers on your team are not smart developers. Make the problem as easy as possible and explain it clearly.
@@ -23,14 +18,21 @@ def get_master_agent_chain(llm):
         9. Attach information about the connection structure and parameters of the function to be modified or added.
         10. Attach at least one line of explanation about what each pseudocode is.
         
-        Client Request: {order}
-        Project root directory to work in: {project_root}
-        Project Documentation: {project_doc}
+        Client Request: 
+        ```
+        {order}
+        ```
 
-        <|eot_id|>
+        Project root directory to work in: 
+        ```
+        {project_root}
+        ```
 
-        <|start_header_id|>assistant<|end_header_id|>
-        
+        Project Documentation: 
+        ```
+        {project_doc}
+        ```
+
         """,
         input_variables=["order","project_doc","project_root"],
     )
@@ -43,12 +45,7 @@ def get_master_agent_chain(llm):
 def get_redefine_feedback_agent(llm):
     master_prompt = PromptTemplate(
         template="""
-        
-        <|begin_of_text|>
 
-        <|start_header_id|>system<|end_header_id|>
-        
-        
         You've presented a development plan based on user requests, but you've also received feedback about the plan from users.
         Re-present your development plan based on user feedback and project documentation.
 
@@ -70,10 +67,6 @@ def get_redefine_feedback_agent(llm):
         Project root directory to work in: {project_root}
         Project Documentation: {project_doc}
 
-        <|eot_id|>
-
-        <|start_header_id|>assistant<|end_header_id|>
-        
         """,
         input_variables=["order","feedback","plan","project_doc","project_root"],
     )

@@ -3,10 +3,6 @@ from langchain_core.output_parsers import StrOutputParser
 def get_new_code_agent_chain(llm):
     prompt = PromptTemplate(
         template="""
-        
-        <|begin_of_text|>
-
-        <|start_header_id|>system<|end_header_id|>
 
         You are a skilled developer.
 
@@ -20,14 +16,21 @@ def get_new_code_agent_chain(llm):
         Ensure your source code strictly adheres to the development team's plan and meets the client's requirements.
         Review your source code for errors before submission.
         
-        Assigned Source File: {file_name}
-        Client's Requirements: {order}
-        Development Team's Plan: {plan}
+        Assigned Source File: 
+        ```
+        {file_name}
+        ```
 
-        <|eot_id|>
+        Client's Requirements: 
+        ```
+        {order}
+        ```
 
-        <|start_header_id|>assistant<|end_header_id|>
-        
+        Development Team's Plan: 
+        ```
+        {plan}
+        ```
+
         """,
         input_variables=["file_name","order","plan"],
     )
