@@ -6,6 +6,12 @@ import file_util
 import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent
 import code_read_agent, code_update_agent
 import datetime
+from dotenv import load_dotenv
+import os
+
+# Load environment variables
+load_dotenv()
+
 
 def log(msg):
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -13,7 +19,7 @@ def log(msg):
 
 # Define LLM
 human_feedback = None
-base_url="http://125.246.247.248:11434"
+base_url = os.getenv('BASE_URL')
 
 code_read_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:0.5b-instruct-q8_0", temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
@@ -201,7 +207,7 @@ def run_agent(order,file_list,project_root):
 if __name__ == "__main__":
 #run_agent("What is Hello World?")
     #project_path = input("파일 경로 입력: ").strip()
-    project_path = '/home/ubuntu/test_dir'
+    project_path = os.getenv('PROJECT_PATH')
     file_list = file_util.get_all_source_files(project_path)
     order_str = input("명령어 입력 : ").strip()
     run_agent(order_str,file_list,project_path)
