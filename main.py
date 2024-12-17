@@ -20,8 +20,8 @@ def log(msg):
 # Define LLM
 human_feedback = None
 base_url = os.getenv('BASE_URL')
+code_read_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:7b-instruct-q8_0", num_predict = 32768, temperature=0)
 translator_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
