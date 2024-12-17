@@ -212,13 +212,15 @@ def get_all_py_files(directory_path):
     return py_files
 
 
-def get_all_source_files(directory_path, extensions=None):
+def get_all_source_files(directory_path, extensions=None, ignore_list=None):
     """
-    Returns a list of all source files with specified extensions in the given directory and its subdirectories.
+    Returns a list of all source files with specified extensions in the given directory and its subdirectories,
+    excluding files or directories listed in ignore_list.
 
     Args:
         directory_path (str): The full path to the directory to scan.
         extensions (list): A list of file extensions to search for. If None, it uses a comprehensive list of known source file extensions.
+        ignore_list (list): A list of absolute file paths or directory paths to ignore.
 
     Returns:
         list: A list of full paths to all matching source files in the directory and its subdirectories.
@@ -229,42 +231,38 @@ def get_all_source_files(directory_path, extensions=None):
     if not os.path.exists(directory_path):
         raise FileNotFoundError(f"The directory '{directory_path}' does not exist.")
 
-    # Comprehensive list of source code file extensions as of 2023
+    # Default list of extensions if none is provided
     if extensions is None:
         extensions = [
-            # General programming and scripting
             '.py', '.js', '.ts', '.jsx', '.tsx', '.java', '.kt', '.dart', '.php', '.rb', '.go', '.cpp', '.c', '.cs',
             '.h', '.hpp', '.swift', '.rs', '.m', '.mm', '.pl', '.pm', '.sh', '.bat', '.ps1', '.lua', '.r', '.sql',
             '.groovy', '.scala', '.erl', '.ex', '.exs', '.clj', '.cljs', '.coffee', '.vb', '.vbs', '.asm', '.f', '.f90',
-
-            # Web development
             '.html', '.htm', '.css', '.scss', '.sass', '.less', '.xml', '.xhtml', '.json', '.yml', '.yaml',
-
-            # Data science and machine learning
-            '.ipynb', '.rmd', '.stata', '.sas', '.do', '.m', '.mlx', '.julia',
-
-            # Configuration and markup
-            '.ini', '.conf', '.cfg', '.toml', '.env', '.md', '.markdown',
-
-            # Build and package
-            '.gradle', '.xml', '.xsd', '.pom', '.make', '.mk', '.cmake', '.am', '.build', '.json',
-
-            # Testing
-            '.spec.js', '.test.js', '.test.py', '.spec.ts', '.test.ts',
-
-            # Embedded systems
-            '.ino', '.hex', '.asm', '.s', '.ps',
-
-            # Miscellaneous
-            '.tex', '.bib', '.sty', '.dtx', '.cls', '.sql', '.csv', '.tsv'
+            '.ipynb', '.rmd', '.stata', '.sas', '.do', '.m', '.mlx', '.julia', '.ini', '.conf', '.cfg', '.toml',
+            '.env', '.md', '.markdown', '.gradle', '.cmake', '.am', '.build', '.tex', '.bib', '.sql', '.csv', '.tsv'
         ]
+
+    # Default ignore list as empty
+    if ignore_list is None:
+        ignore_list = []
 
     source_files = []
     for root, _, files in os.walk(directory_path):
+        # Skip directories that are in the ignore list
+        if any(os.path.abspath(root).startswith(ignore) for ignore in ignore_list):
+            continue
+
         for file in files:
+            file_path = os.path.join(root, file)
+            # Skip files in the ignore list
+            if file_path in ignore_list:
+                continue
+
             if any(file.endswith(ext) for ext in extensions):
-                source_files.append(os.path.join(root, file))
+                source_files.append(file_path)
+
     return source_files
+
 
 def read_file_to_string(file_path):
     """

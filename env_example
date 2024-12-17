@@ -1,2 +1,3 @@
 BASE_URL=http://localhost:11434
 PROJECT_PATH=/home/ubuntu/test_dir
+IGNORE_LIST=[]

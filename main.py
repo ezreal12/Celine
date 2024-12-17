@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 import os
 
 # Load environment variables
-load_dotenv()
+load_dotenv(override=True)
 
 
 def log(msg):
@@ -20,9 +20,10 @@ def log(msg):
 # Define LLM
 human_feedback = None
 base_url = os.getenv('BASE_URL')
-
-code_read_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
-coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
+#   num_predict = 256,
+# 씨잇팔, 절대 OLLAMA 버전 업데이트를 하지마.
+code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
+coder_common_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
@@ -73,7 +74,6 @@ def read_file(state):
             log(file_path)
             file_str = file_util.read_file_to_string(file_path)
             file_str = str_util.remove_newlines(file_str)
-            log(file_str)
             new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
             log(new_doc)
         file_util.save_object(new_doc,docs_file_name)
@@ -233,9 +233,13 @@ def run_agent(order,file_list,project_root):
 # Test
 if __name__ == "__main__":
 #run_agent("What is Hello World?")
-    #project_path = input("파일 경로 입력: ").strip()
     project_path = os.getenv('PROJECT_PATH')
-    file_list = file_util.get_all_source_files(project_path)
+    ignore_list = os.getenv('IGNORE_LIST', [])
+    log(f"base_url : {base_url}")
+    log(f"project_path : {project_path}")
+    log(f"ignore_list : {ignore_list}")
+    file_list = file_util.get_all_source_files(project_path, ignore_list=ignore_list)
+    log(f"file_list : {file_list}")
     order_str = input("명령어 입력 : ").strip()
     run_agent(order_str,file_list,project_path)
     #run_agent(order_str)
