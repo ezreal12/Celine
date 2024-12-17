@@ -3,7 +3,7 @@ from langchain_community.chat_models import ChatOllama
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
 import file_util, str_util
-import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent
+import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent,translator_agent_module
 import code_read_agent, code_update_agent
 import datetime
 from dotenv import load_dotenv
@@ -20,6 +20,7 @@ def log(msg):
 # Define LLM
 human_feedback = None
 base_url = os.getenv('BASE_URL')
+translator_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
@@ -30,6 +31,7 @@ new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
 code_fix_agent = code_fix_agent.get_fix_code_agent_chain(coder_common_llm)
 code_read_agent = code_read_agent.get_code_read_chain(code_read_llm)
+translator_agent = translator_agent_module.get_translator_agent_chain(translator_llm)
 # State Definition
 class GraphState(TypedDict):
     project_doc: str
@@ -117,7 +119,8 @@ def check_master_plan(state):
     log("check_master_plan START ----------")
     plan = state["plan"]
     print("---------- 플랜 시작 ----------")
-    print(plan)
+    trans_plan = translator_agent.invoke({"documents": plan})
+    print(trans_plan)
     print("---------- 플랜 종료 ----------")
     user_input = input("피드백 입력(없을시 pass 입력) : ").strip()
     
