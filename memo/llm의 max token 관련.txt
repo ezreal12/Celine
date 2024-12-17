@@ -1,0 +1,6 @@
+num_predict = 256,
+
+code_read_llm = ChatOllama(
+    num_predict = 16384,
+    base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0
+)

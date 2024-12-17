@@ -1,0 +1,6 @@
+qwen2.5-coder:14b-instruct-q6_K 모델이 한계였는데
+최적화랑 정립이 잘된 gemma2 모델은 gemma2:27b-instruct-q6_K 까지도 실행 가능 
+RTX 4060Ti 16GB x 2
+
++ ollama windows도 모델 크기가 크면 GPU 2개 병행해서 쓰는거 확인됨.
+작업관리자 하지말고 cmd에서 ndivia-smi로 확인가능.
