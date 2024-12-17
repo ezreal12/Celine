@@ -20,10 +20,8 @@ def log(msg):
 # Define LLM
 human_feedback = None
 base_url = os.getenv('BASE_URL')
-#   num_predict = 256,
-# 씨잇팔, 절대 OLLAMA 버전 업데이트를 하지마.
 code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-coder_common_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
+coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
@@ -31,7 +29,7 @@ code_listup_agent = code_listup_agent.get_code_list_agent(coder_common_llm)
 new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
 code_fix_agent = code_fix_agent.get_fix_code_agent_chain(coder_common_llm)
-code_read_agent = code_read_agent.get_code_read_chain(coder_common_llm)
+code_read_agent = code_read_agent.get_code_read_chain(code_read_llm)
 # State Definition
 class GraphState(TypedDict):
     project_doc: str

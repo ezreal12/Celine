@@ -211,27 +211,14 @@ def get_all_py_files(directory_path):
                 py_files.append(os.path.join(root, file))
     return py_files
 
-
 def get_all_source_files(directory_path, extensions=None, ignore_list=None):
     """
-    Returns a list of all source files with specified extensions in the given directory and its subdirectories,
-    excluding files or directories listed in ignore_list.
-
-    Args:
-        directory_path (str): The full path to the directory to scan.
-        extensions (list): A list of file extensions to search for. If None, it uses a comprehensive list of known source file extensions.
-        ignore_list (list): A list of absolute file paths or directory paths to ignore.
-
-    Returns:
-        list: A list of full paths to all matching source files in the directory and its subdirectories.
+    특정 디렉토리와 하위 디렉토리에서 소스 파일 목록을 반환
+    :param directory_path: 절대 경로의 디렉토리
+    :param extensions: 검색할 파일 확장자 목록 (예: ['.py', '.java'])
+    :param ignore_list: 제외할 하위 디렉토리 목록 (절대 경로로)
+    :return: 파일 목록 (절대 경로로 작성된 리스트)
     """
-    if not os.path.isabs(directory_path):
-        raise ValueError("The directory path must be an absolute path.")
-
-    if not os.path.exists(directory_path):
-        raise FileNotFoundError(f"The directory '{directory_path}' does not exist.")
-
-    # Default list of extensions if none is provided
     if extensions is None:
         extensions = [
             '.py', '.js', '.ts', '.jsx', '.tsx', '.java', '.kt', '.dart', '.php', '.rb', '.go', '.cpp', '.c', '.cs',
@@ -241,25 +228,21 @@ def get_all_source_files(directory_path, extensions=None, ignore_list=None):
             '.ipynb', '.rmd', '.stata', '.sas', '.do', '.m', '.mlx', '.julia', '.ini', '.conf', '.cfg', '.toml',
             '.env', '.md', '.markdown', '.gradle', '.cmake', '.am', '.build', '.tex', '.bib', '.sql', '.csv', '.tsv'
         ]
-
-    # Default ignore list as empty
     if ignore_list is None:
         ignore_list = []
 
     source_files = []
-    for root, _, files in os.walk(directory_path):
-        # Skip directories that are in the ignore list
-        if any(os.path.abspath(root).startswith(ignore) for ignore in ignore_list):
-            continue
+    directory_path = os.path.abspath(directory_path)
+
+    # 디렉토리 순회
+    for root, dirs, files in os.walk(directory_path):
+        # ignore_list에 포함된 디렉토리를 탐색 목록에서 제외
+        dirs[:] = [d for d in dirs if os.path.join(root, d) not in ignore_list]
 
         for file in files:
-            file_path = os.path.join(root, file)
-            # Skip files in the ignore list
-            if file_path in ignore_list:
-                continue
-
-            if any(file.endswith(ext) for ext in extensions):
-                source_files.append(file_path)
+            # 확장자 필터링
+            if not extensions or any(file.endswith(ext) for ext in extensions):
+                source_files.append(os.path.join(root, file))
 
     return source_files
 
