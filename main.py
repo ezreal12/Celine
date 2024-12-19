@@ -24,14 +24,15 @@ base_url = os.getenv('BASE_URL')
 code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", num_predict = 32768, temperature=0)
 translator_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
+code_json_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
 
 master_error_fix_agent = master_agent_module.get_error_fix_agent(coder_common_llm)
 error_log_summury_agent = code_read_agent.get_error_log_summury_agent(code_read_llm)
 
-code_listup_agent = code_listup_agent.get_code_list_agent(coder_common_llm)
+code_listup_agent = code_listup_agent.get_code_list_agent(code_json_llm)
+
 new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
 code_fix_agent = code_fix_agent.get_fix_code_agent_chain(coder_common_llm)
@@ -116,6 +117,9 @@ def mode_request(state):
     order = state["order"]
     project_doc = state["project_doc"]
     project_root = state["project_root"]
+    log(f"order : {order}")
+    log(f"project_doc : {project_doc}")
+    log(f"project_root : {project_root}")
     if human_feedback is None:
         plan = master_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root})
     else:
@@ -145,6 +149,7 @@ def check_master_plan(state):
     global human_feedback
     log("check_master_plan START ----------")
     plan = state["plan"]
+    log(f"plan : {plan}")
     print("---------- 플랜 시작 ----------")
     trans_plan = translator_agent.invoke({"documents": plan})
     print(trans_plan)

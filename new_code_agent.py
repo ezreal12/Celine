@@ -1,9 +1,16 @@
-from langchain.prompts import PromptTemplate
+from langchain.prompts import (
+    PromptTemplate,
+    ChatPromptTemplate,
+    SystemMessagePromptTemplate,
+    HumanMessagePromptTemplate,
+)
+from langchain.chains import LLMChain
 from langchain_core.output_parsers import StrOutputParser
-def get_new_code_agent_chain(llm):
-    prompt = PromptTemplate(
-        template="""
 
+
+def get_new_code_agent_chain(llm):
+    # 시스템 프롬프트 정의
+    system_prompt = SystemMessagePromptTemplate.from_template("""
         You are a skilled developer.
 
         Based on the client's requirements and the development team's plan, write the source code for the file assigned to you.
@@ -15,7 +22,10 @@ def get_new_code_agent_chain(llm):
         Add explanations only as comments within the source code.
         Ensure your source code strictly adheres to the development team's plan and meets the client's requirements.
         Review your source code for errors before submission.
-        
+    """)
+
+    # 사용자 프롬프트 정의
+    user_prompt = HumanMessagePromptTemplate.from_template("""
         Assigned Source File: 
         ```
         {file_name}
@@ -30,11 +40,16 @@ def get_new_code_agent_chain(llm):
         ```
         {plan}
         ```
+    """)
 
-        """,
-        input_variables=["file_name","order","plan"],
+    # ChatPromptTemplate을 사용해 시스템과 사용자 프롬프트 결합
+    chat_prompt = ChatPromptTemplate.from_messages([system_prompt, user_prompt])
+
+    # Chain 생성
+    chain = LLMChain(
+        prompt=chat_prompt,
+        llm=llm,
+        output_parser=StrOutputParser()
     )
 
-    # Chain
-    chain = prompt | llm | StrOutputParser()
     return chain

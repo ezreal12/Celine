@@ -1,15 +1,24 @@
-from langchain.prompts import PromptTemplate
+from langchain.prompts import (
+    PromptTemplate,
+    ChatPromptTemplate,
+    SystemMessagePromptTemplate,
+    HumanMessagePromptTemplate,
+)
+from langchain.chains import LLMChain
 from langchain_core.output_parsers import StrOutputParser
 
+
 def get_code_read_chain(llm):
-    master_prompt = PromptTemplate(
-        template="""
+    # 시스템 프롬프트 정의
+    system_prompt = SystemMessagePromptTemplate.from_template("""
         You are an assistant who specialises in code documentation. 
         Modify the code documentation given to you to complete the code documentation to the following specifications.
         If something in the given code needs to be supplemented or updated, be sure to update it.
         If no code documentation is provided, create code documentation according to the following specifications.
+    """)
 
-
+    # 사용자 프롬프트 정의
+    user_prompt = HumanMessagePromptTemplate.from_template("""
         Filename: 
         ```
         {file_name}
@@ -52,19 +61,23 @@ def get_code_read_chain(llm):
         Purpose: (1-2 sentences)
         Key Behaviors:
         ```
-        """,
-        input_variables=["file_name","doc_str","file_text"],
+    """)
+
+    # ChatPromptTemplate을 사용해 시스템과 사용자 프롬프트 결합
+    chat_prompt = ChatPromptTemplate.from_messages([system_prompt, user_prompt])
+
+    # Chain 생성
+    chain = LLMChain(
+        prompt=chat_prompt,
+        llm=llm,
+        output_parser=StrOutputParser()
     )
 
-    # Chain
-    chain = master_prompt | llm | StrOutputParser()
     return chain
 
-
 def get_error_log_summury_agent(llm):
-    master_prompt = PromptTemplate(
-        template="""
-
+    # 시스템 프롬프트 정의
+    system_prompt = SystemMessagePromptTemplate.from_template("""
         You are an assistant specializing in analyzing and summarizing error logs for developers. Your task is to extract meaningful insights and remove unnecessary information from raw error logs or stack traces provided by users. Follow these instructions carefully:
 
         ### Task:
@@ -75,8 +88,10 @@ def get_error_log_summury_agent(llm):
         2. **Extract essential information:**
         - Identify key error messages, error codes, and relevant parts of the stack trace.
         - **Include absolute file paths whenever they appear in the log.** Do not remove or truncate absolute file paths as they are critical for debugging.
+    """)
 
-        
+    # 사용자 프롬프트 정의
+    user_prompt = HumanMessagePromptTemplate.from_template("""
         Project root directory to work in:
         ```
         {project_root}
@@ -85,11 +100,16 @@ def get_error_log_summury_agent(llm):
         ```
         {err_log}
         ```
+    """)
 
-        """,
-        input_variables=["project_root","err_log"],
+    # ChatPromptTemplate을 사용해 시스템과 사용자 프롬프트 결합
+    chat_prompt = ChatPromptTemplate.from_messages([system_prompt, user_prompt])
+
+    # Chain 생성
+    chain = LLMChain(
+        prompt=chat_prompt,
+        llm=llm,
+        output_parser=StrOutputParser()
     )
 
-    # Chain
-    chain = master_prompt | llm | StrOutputParser()
     return chain
