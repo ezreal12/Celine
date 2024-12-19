@@ -75,6 +75,9 @@ def read_file(state):
         new_doc = ""
         project_root = state["project_root"]
         source_file = state["source_file"]
+        if len(source_file) == 0:
+            log("read_file source_file is empty")
+            return {"project_doc": new_doc}
         docs_file_name = str_util.replace_slashes(project_root)
         for file_path in source_file:
             log(file_path)
