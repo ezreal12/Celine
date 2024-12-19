@@ -59,3 +59,37 @@ def get_code_read_chain(llm):
     # Chain
     chain = master_prompt | llm | StrOutputParser()
     return chain
+
+
+def get_error_log_summury_agent(llm):
+    master_prompt = PromptTemplate(
+        template="""
+
+        You are an assistant specializing in analyzing and summarizing error logs for developers. Your task is to extract meaningful insights and remove unnecessary information from raw error logs or stack traces provided by users. Follow these instructions carefully:
+
+        ### Task:
+        1. **Remove unnecessary information:**
+        - Eliminate redundant text, such as repetitive paths, debug messages, or environment setup details.
+        - Focus on keeping only relevant parts of the log.
+
+        2. **Extract essential information:**
+        - Identify key error messages, error codes, and relevant parts of the stack trace.
+        - **Include absolute file paths whenever they appear in the log.** Do not remove or truncate absolute file paths as they are critical for debugging.
+
+        
+        Project root directory to work in:
+        ```
+        {project_root}
+        ```
+        Error Log:
+        ```
+        {err_log}
+        ```
+
+        """,
+        input_variables=["project_root","err_log"],
+    )
+
+    # Chain
+    chain = master_prompt | llm | StrOutputParser()
+    return chain

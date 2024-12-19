@@ -19,13 +19,18 @@ def log(msg):
 
 # Define LLM
 human_feedback = None
+mode = None # 1 = Request , 2 = Error Debug
 base_url = os.getenv('BASE_URL')
-code_read_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:7b-instruct-q8_0", num_predict = 32768, temperature=0)
+code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", num_predict = 32768, temperature=0)
 translator_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-coder_common_llm = ChatOllama(base_url=base_url, model="qwen2.5-coder:14b-instruct-q6_K", temperature=0)
+coder_common_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model="llama3", format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
+
+master_error_fix_agent = master_agent_module.get_error_fix_agent(coder_common_llm)
+error_log_summury_agent = code_read_agent.get_error_log_summury_agent(code_read_llm)
+
 code_listup_agent = code_listup_agent.get_code_list_agent(coder_common_llm)
 new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
@@ -77,7 +82,7 @@ def read_file(state):
             new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
             log(new_doc)
         file_util.save_object(new_doc,docs_file_name)
-        log("read_file New Create Docs File")
+        log(f"read_file New Create Docs File : {docs_file_name}")
         return {"project_doc": new_doc}
     else:
         log("read_file old_doc is not None")
@@ -85,8 +90,29 @@ def read_file(state):
 
     
 def input_master(state):
+    global mode
+    if mode == "1":
+        result = mode_request(state)
+    else:
+        result = mode_error_fix(state)
+    return result
+
+
+def mode_error_fix(state):
     global human_feedback
-    log("input_master")
+    log("mode_error_fix")
+    full_err_log = state["order"]
+    project_doc = state["project_doc"]
+    project_root = state["project_root"]
+    log_surmmury = error_log_summury_agent.invoke({"project_root": project_root,"err_log": full_err_log})
+    log(f"log_surmmury : {log_surmmury}")
+    plan = master_error_fix_agent.invoke({"err_log": log_surmmury, "project_doc": project_doc, "project_root": project_root})
+    return {"plan": plan}
+
+
+def mode_request(state):
+    global human_feedback
+    log("mode_request")
     order = state["order"]
     project_doc = state["project_doc"]
     project_root = state["project_root"]
@@ -97,6 +123,7 @@ def input_master(state):
         log("피드백 발견 "+ human_feedback)
         plan = master_replan_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
     return {"plan": plan}
+
 
 
 def check_project_scan(state):
@@ -241,7 +268,20 @@ if __name__ == "__main__":
     log(f"ignore_list : {ignore_list}")
     file_list = file_util.get_all_source_files(project_path, ignore_list=ignore_list)
     log(f"file_list : {file_list}")
-    order_str = input("명령어 입력 : ").strip()
+    mode = input("모드 입력(1: 요청, 2: 오류디버깅) : ").strip()
+    switch_mode = {
+        "1": "명령어 입력 : ",
+        "2": "오류 스택 입력 : "
+    }
+    mode_str = switch_mode.get(mode, None)
+    if mode_str is None:
+        print("잘못된 모드입니다.")
+        exit(1)
+    if mode == "1":
+        order_str = input(mode_str).strip()
+    else:
+        order_str = file_util.read_file_to_string("./error_log.txt")
+
     run_agent(order_str,file_list,project_path)
     #run_agent(order_str)
     

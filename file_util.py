@@ -261,9 +261,6 @@ def read_file_to_string(file_path):
         FileNotFoundError: If the file does not exist.
         ValueError: If the file path is not an absolute path.
     """
-    # Check if the path is absolute
-    if not os.path.isabs(file_path):
-        raise ValueError("The file path must be an absolute path.")
 
     # Check if the file exists
     if not os.path.exists(file_path):
