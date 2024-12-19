@@ -4,7 +4,7 @@ from langchain.prompts import (
     SystemMessagePromptTemplate,
     HumanMessagePromptTemplate,
 )
-from langchain.chains import LLMChain
+
 from langchain_core.output_parsers import StrOutputParser
 
 
@@ -28,10 +28,6 @@ def get_translator_agent_chain(llm):
     chat_prompt = ChatPromptTemplate.from_messages([system_prompt, user_prompt])
 
     # Chain 생성
-    chain = LLMChain(
-        prompt=chat_prompt,
-        llm=llm,
-        output_parser=StrOutputParser()
-    )
+    chain =  chat_prompt | llm | StrOutputParser()
 
     return chain
