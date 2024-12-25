@@ -1,0 +1,14 @@
+Save the graph
+We can also save and load the graph.
+
+graph.write_to_gml("graph.gml")
+
+from langchain.indexes.graph import NetworkxEntityGraph
+
+API Reference:
+NetworkxEntityGraph
+loaded_graph = NetworkxEntityGraph.from_gml("graph.gml")
+
+loaded_graph.get_triples()
+
+https://medium.com/data-science-in-your-pocket/graphrag-using-langchain-31b1ef8328b9
