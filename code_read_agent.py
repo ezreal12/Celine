@@ -13,8 +13,6 @@ def get_code_read_chain(llm):
     system_prompt = SystemMessagePromptTemplate.from_template("""
         You are an assistant who specialises in code documentation. 
         Modify the code documentation given to you to complete the code documentation to the following specifications.
-        If something in the given code needs to be supplemented or updated, be sure to update it.
-        If no code documentation is provided, create code documentation according to the following specifications.
     """)
 
     # 사용자 프롬프트 정의
@@ -22,11 +20,6 @@ def get_code_read_chain(llm):
         Filename: 
         ```
         {file_name}
-        ```
-
-        Previously written document 
-        ```
-        {doc_str}
         ```
         
         Source code:

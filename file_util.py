@@ -152,7 +152,7 @@ def write_source_file(file_path, content, append=True):
     directory = os.path.dirname(file_path)
 
     # Create directories if they don't exist
-    if not os.path.exists(directory):
+    if directory and not os.path.exists(directory):
         os.makedirs(directory)
     
     # Determine file mode based on append flag
@@ -161,6 +161,7 @@ def write_source_file(file_path, content, append=True):
     # Write content to the file
     with open(file_path, mode, encoding='utf-8') as file:
         file.write(content)
+
 
         
 def group_py_files_by_directory(py_file_paths):
@@ -264,7 +265,7 @@ def read_file_to_string(file_path):
 
     # Check if the file exists
     if not os.path.exists(file_path):
-        raise FileNotFoundError(f"The file '{file_path}' does not exist.")
+        return None
 
     # Read and return the content of the file
     with open(file_path, 'r', encoding='utf-8') as file:

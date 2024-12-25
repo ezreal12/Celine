@@ -18,13 +18,15 @@ def log(msg):
     print(f"[{timestamp}] {str(msg)}")
 
 # Define LLM
+#model_name = "gemma2:27b-instruct-q6_K"
+model_name = "llama3:latest"
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
 base_url = os.getenv('BASE_URL')
-code_read_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", num_predict = 32768, temperature=0)
-translator_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-coder_common_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
-code_json_llm = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", format='json', temperature=0)
+code_read_llm = ChatOllama(base_url=base_url, model=model_name, num_predict = 32768, temperature=0)
+translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
+coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
+code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
 
@@ -78,14 +80,14 @@ def read_file(state):
         if len(source_file) == 0:
             log("read_file source_file is empty")
             return {"project_doc": new_doc}
-        docs_file_name = str_util.replace_slashes(project_root)
+        docs_file_name = "./docs/" + str_util.replace_slashes(project_root) + ".txt"
         for file_path in source_file:
             log(file_path)
             file_str = file_util.read_file_to_string(file_path)
             file_str = str_util.remove_newlines(file_str)
-            new_doc += code_read_agent.invoke({"file_name": file_path, "doc_str": new_doc, "file_text": file_str})
+            new_doc += code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
             log(new_doc)
-        file_util.save_object(new_doc,docs_file_name)
+        file_util.write_source_file(docs_file_name,new_doc,False)
         log(f"read_file New Create Docs File : {docs_file_name}")
         return {"project_doc": new_doc}
     else:
@@ -136,8 +138,8 @@ def mode_request(state):
 def check_project_scan(state):
     log("check_project_scan")
     project_root = state["project_root"]
-    docs_file_name = str_util.replace_slashes(project_root)
-    old_doc = file_util.load_object(docs_file_name)
+    docs_file_name = "./docs/" + str_util.replace_slashes(project_root) + ".txt"
+    old_doc = file_util.read_file_to_string(docs_file_name)
     if old_doc is None:
         return {"project_doc": None}
     else:
