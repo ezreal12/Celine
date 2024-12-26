@@ -2,36 +2,19 @@ import os
 import datetime
 from collections import defaultdict
 import pickle
-
+import dill
 
 def save_object(obj, file_name, file_path="./docs"):
-    """
-    Serializes and saves an object to a file.
-
-    Args:
-        obj (any): The Python object to save.
-        file_path (str): The path of the directory where the file will be saved.
-        file_name (str): The name of the file to save.
-
-    Returns:
-        str: The full path of the saved file.
-    """
-    # Ensure the directory exists
     if not os.path.exists(file_path):
         os.makedirs(file_path)
-
-    # Construct the full path for the file
     full_path = os.path.join(file_path, file_name)
-
-    # Save the object using pickle
     with open(full_path, 'wb') as file:
-        pickle.dump(obj, file)
-
+        dill.dump(obj, file)
     return full_path
 
 def load_object(file_name, file_path="./docs"):
     """
-    Loads and deserializes an object from a file.
+    Loads and deserializes an object from a file using dill.
 
     Args:
         file_name (str): The name of the file to load.
@@ -49,12 +32,13 @@ def load_object(file_name, file_path="./docs"):
         return None
 
     try:
-        # Load the object using pickle
+        # Load the object using dill
         with open(full_path, 'rb') as file:
-            return pickle.load(file)
-    except (pickle.UnpicklingError, IOError, EOFError) as e:
+            return dill.load(file)
+    except (dill.UnpicklingError, IOError, EOFError) as e:
         print(f"Error reading the file '{full_path}': {e}")
         return None
+
 
 
 def extract_text_between_backticks(input_string):

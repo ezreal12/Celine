@@ -1,21 +1,20 @@
 
 from langchain_community.chat_models import ChatOllama
+from langchain_community.embeddings import OllamaEmbeddings
 from langgraph.graph import START,END, StateGraph
 from typing_extensions import List,TypedDict
-import file_util, str_util
+import file_util, str_util, log_util
 import master_agent_module, code_listup_agent, new_code_agent, code_fix_agent,translator_agent_module
-import code_read_agent, code_update_agent
-import datetime
+import code_read_agent, code_update_agent, rag_module
+
 from dotenv import load_dotenv
 import os
 
 # Load environment variables
 load_dotenv(override=True)
 
-
 def log(msg):
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    print(f"[{timestamp}] {str(msg)}")
+    log_util.log(msg,save_to_file=True)
 
 # Define LLM
 #model_name = "gemma2:27b-instruct-q6_K"
@@ -23,18 +22,20 @@ model_name = "llama3:latest"
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
 base_url = os.getenv('BASE_URL')
+embedding = OllamaEmbeddings(base_url=base_url, model="nomic-embed-text:latest")
 code_read_llm = ChatOllama(base_url=base_url, model=model_name, num_predict = 32768, temperature=0)
 translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
-
 master_error_fix_agent = master_agent_module.get_error_fix_agent(coder_common_llm)
 error_log_summury_agent = code_read_agent.get_error_log_summury_agent(code_read_llm)
 
-code_listup_agent = code_listup_agent.get_code_list_agent(code_json_llm)
+rag_query_agent = code_read_agent.get_rag_query_chain(code_json_llm)
+code_compress_agent = code_read_agent.get_code_compress_chain(code_read_llm)
 
+code_listup_agent = code_listup_agent.get_code_list_agent(code_json_llm)
 new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
 code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
 code_fix_agent = code_fix_agent.get_fix_code_agent_chain(coder_common_llm)
@@ -71,28 +72,46 @@ def print_state(state):
 
 
 def read_file(state):
-    old_doc = state.get("project_doc", None)
-    if old_doc is None:
-        log("read_file old_doc is None")
-        new_doc = ""
-        project_root = state["project_root"]
-        source_file = state["source_file"]
-        if len(source_file) == 0:
-            log("read_file source_file is empty")
-            return {"project_doc": new_doc}
-        docs_file_name = "./docs/" + str_util.replace_slashes(project_root) + ".txt"
+    order = state["order"]
+    source_file = state["source_file"]
+    project_root = state["project_root"]
+    project_doc_file_path = str_util.replace_slashes(project_root)
+    if len(source_file) == 0:
+        log("read_file source_file is empty")
+        return {"project_doc": ""}
+    
+    #retriver = file_util.load_object(project_doc_file_path) TODO 
+    retriver = None
+    need_new_create_doc = True
+    if retriver != None:
+        print("이전에 작성된 프로젝트 문서가 있습니다.")
+        user_input = input("문서를 갱신하시겠습니까? (y/n) : ").strip()
+        if user_input.lower() != "y":
+            need_new_create_doc = False
+            
+    if (retriver is None) or (need_new_create_doc is True):
+        docs_list = []
         for file_path in source_file:
             log(file_path)
             file_str = file_util.read_file_to_string(file_path)
             file_str = str_util.remove_newlines(file_str)
-            new_doc += code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
-            log(new_doc)
-        file_util.write_source_file(docs_file_name,new_doc,False)
-        log(f"read_file New Create Docs File : {docs_file_name}")
-        return {"project_doc": new_doc}
-    else:
-        log("read_file old_doc is not None")
-        return {"project_doc": old_doc}
+            new_doc = code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
+            docs_list.append(new_doc)
+        retriver = rag_module.create_retriever(docs_list,embedding)
+        #retriver.save(file_path=project_doc_file_path) TODO
+
+    query_list = rag_query_agent.invoke({"user_requirement": order})
+    log(f"query_list : {query_list}")
+    rag_doc_str = ""
+    for query in query_list["query_list"]:
+        docs = retriver.invoke(query['query'])
+        for doc in docs:
+            rag_doc_str += doc.page_content
+            log(f"loop : {doc.page_content}")
+            rag_doc_str = code_compress_agent.invoke({"document": rag_doc_str})
+    log(f"project_doc : {rag_doc_str}")    
+    return {"project_doc": rag_doc_str}
+        
 
     
 def input_master(state):
@@ -133,22 +152,6 @@ def mode_request(state):
         plan = master_replan_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
     return {"plan": plan}
 
-
-
-def check_project_scan(state):
-    log("check_project_scan")
-    project_root = state["project_root"]
-    docs_file_name = "./docs/" + str_util.replace_slashes(project_root) + ".txt"
-    old_doc = file_util.read_file_to_string(docs_file_name)
-    if old_doc is None:
-        return {"project_doc": None}
-    else:
-        print("이전에 작성된 프로젝트 문서가 있습니다.")
-        user_input = input("문서를 갱신하시겠습니까? (y/n) : ").strip()
-        if user_input.lower() == "y":
-            return {"project_doc": None}
-        else:
-            return {"project_doc": old_doc}
 
 def check_master_plan(state):
     global human_feedback
@@ -234,7 +237,6 @@ def fix_code(state):
 
 # Workflow Configuration
 workflow = StateGraph(GraphState)
-workflow.add_node("check_project_scan", check_project_scan)
 workflow.add_node("read_file", read_file)
 workflow.add_node("input_master", input_master)
 workflow.add_node("code_listup", code_listup)
@@ -243,8 +245,7 @@ workflow.add_node("update_code", update_code)
 workflow.add_node("fix_code", fix_code)
 workflow.add_node("print_state", print_state)
 
-workflow.add_edge(START,"check_project_scan")
-workflow.add_edge("check_project_scan","read_file")
+workflow.add_edge(START,"read_file")
 workflow.add_edge("read_file","input_master")
 workflow.add_conditional_edges(
     "input_master",
