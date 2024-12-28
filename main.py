@@ -10,6 +10,11 @@ import code_read_agent, code_update_agent, rag_module
 from dotenv import load_dotenv
 import os
 
+#### TODO !!!
+# 1. 마스터 에이전트에 사용자 요구사항을 최우선시할것, 애매한 소스코드를 작성하지 말고 구체적으로 실제 있는 소스코드를 참고하여 플랜을 작성하도록 강요할것
+# 2. 사용자에게 피드백 요청 전에 자체적으로 사용자 요구사항과 플랜을 비교하여 자체 피드백 or pass 구조를 1번 거치자.
+
+
 # Load environment variables
 load_dotenv(override=True)
 
@@ -17,13 +22,14 @@ def log(msg):
     log_util.log(msg,save_to_file=True)
 
 # Define LLM
-#model_name = "gemma2:27b-instruct-q6_K"
-model_name = "llama3:latest"
+model_name = "gemma2:27b-instruct-q6_K"
+#model_name = "llama3:latest"
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
+# num_predict = 32768,
 base_url = os.getenv('BASE_URL')
 embedding = OllamaEmbeddings(base_url=base_url, model="nomic-embed-text:latest")
-code_read_llm = ChatOllama(base_url=base_url, model=model_name, num_predict = 32768, temperature=0)
+code_read_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
 translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
 coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
 code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
@@ -229,7 +235,7 @@ def fix_code(state):
         if file_util.is_pass_source(new_code) is True:
             continue
         new_code = file_util.extract_text_between_backticks(new_code)
-        file_util.write_source_file(file,new_code,True)
+        file_util.write_source_file(file,new_code,False)
     log("fix_code END ----------")
     return
 

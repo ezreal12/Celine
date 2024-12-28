@@ -10,7 +10,38 @@ from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
 def get_code_compress_chain(llm):
     # 시스템 프롬프트 정의
     system_prompt = SystemMessagePromptTemplate.from_template("""
-        You are a document compressing helper. Remove duplicate content from the document, summarize the content and compress the document.
+        You are a document compressing helper. 
+        1. Remove duplicate content from the document, summarize the content and compress the document.
+        2. Don't arbitrarily change the form of a document. Only work on removing unnecessary, redundant, or summarizing content from each item in your document.
+        3. Please keep the existing form in the documentation below.
+        Document Form
+        ```
+
+        FILE METADATA
+        Filename: absolute_path/Filename
+
+
+        DEPENDENCIES
+        External Files: List all imported files/modules
+        External Classes: List all external class dependencies
+        Global Variables: Document all global-scope variables with types and purposes
+
+
+        CODE STRUCTURE
+        For each class:
+
+        Class Name:
+        Primary Purpose: (1-2 sentences)
+        Responsibilities: (bullet points)
+
+        For each function/method:
+
+        Function Name:
+        Parameters: (name, type, purpose)
+        Return Type:
+        Purpose: (1-2 sentences)
+        Key Behaviors:
+        ```
     """)
     # 사용자 프롬프트 정의
     user_prompt = HumanMessagePromptTemplate.from_template("""
@@ -124,6 +155,7 @@ def get_code_read_chain(llm):
         
         Document Form
         ```
+
         FILE METADATA
         Filename: absolute_path/Filename
 
