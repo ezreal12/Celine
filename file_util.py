@@ -2,19 +2,61 @@ import os
 import datetime
 from collections import defaultdict
 import pickle
-import dill
+
+def get_item_by_file_name(file_name, save_doc_file_list):
+    """
+    Retrieve an item from save_doc_file_list by file_name.
+    
+    :param file_name: The name of the file to search for.
+    :param save_doc_file_list: The list of documents.
+    :return: The item with the matching file_name, or None if not found.
+    """
+    for item in save_doc_file_list:
+        if item['file_name'] == file_name:
+            return item
+    return None
+
+def save_item(item, save_doc_file_list):
+    """
+    Save an item to save_doc_file_list. If an item with the same file_name exists, update it.
+    
+    :param item: The item to save.
+    :param save_doc_file_list: The list of documents.
+    """
+    for i, existing_item in enumerate(save_doc_file_list):
+        if existing_item['file_name'] == item['file_name']:
+            save_doc_file_list[i] = item
+            return
+    save_doc_file_list.append(item)
 
 def save_object(obj, file_name, file_path="./docs"):
+    """
+    Serializes and saves an object to a file.
+
+    Args:
+        obj (any): The Python object to save.
+        file_path (str): The path of the directory where the file will be saved.
+        file_name (str): The name of the file to save.
+
+    Returns:
+        str: The full path of the saved file.
+    """
+    # Ensure the directory exists
     if not os.path.exists(file_path):
         os.makedirs(file_path)
+
+    # Construct the full path for the file
     full_path = os.path.join(file_path, file_name)
+
+    # Save the object using pickle
     with open(full_path, 'wb') as file:
-        dill.dump(obj, file)
+        pickle.dump(obj, file)
+
     return full_path
 
 def load_object(file_name, file_path="./docs"):
     """
-    Loads and deserializes an object from a file using dill.
+    Loads and deserializes an object from a file.
 
     Args:
         file_name (str): The name of the file to load.
@@ -32,13 +74,12 @@ def load_object(file_name, file_path="./docs"):
         return None
 
     try:
-        # Load the object using dill
+        # Load the object using pickle
         with open(full_path, 'rb') as file:
-            return dill.load(file)
-    except (dill.UnpicklingError, IOError, EOFError) as e:
+            return pickle.load(file)
+    except (pickle.UnpicklingError, IOError, EOFError) as e:
         print(f"Error reading the file '{full_path}': {e}")
         return None
-
 
 
 def extract_text_between_backticks(input_string):

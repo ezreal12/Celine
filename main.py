@@ -22,8 +22,8 @@ def log(msg):
     log_util.log(msg,save_to_file=True)
 
 # Define LLM
-model_name = "gemma2:27b-instruct-q6_K"
-#model_name = "llama3:latest"
+#model_name = "gemma2:27b-instruct-q6_K"
+model_name = "llama3:latest"
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
 # num_predict = 32768,
@@ -81,41 +81,82 @@ def read_file(state):
     order = state["order"]
     source_file = state["source_file"]
     project_root = state["project_root"]
-    project_doc_file_path = str_util.replace_slashes(project_root)
+    docs_file_name = str_util.replace_slashes(project_root)
+    old_doc_list = file_util.load_object(docs_file_name)
+    
+    log("read_file 함수 시작")
+    log(f"order: {order}")
+    log(f"source_file: {source_file}")
+    log(f"project_root: {project_root}")
+    log(f"docs_file_name: {docs_file_name}")
+    
     if len(source_file) == 0:
-        log("read_file source_file is empty")
+        log("source_file이 비어있습니다. 빈 project_doc 반환")
         return {"project_doc": ""}
     
-    #retriver = file_util.load_object(project_doc_file_path) TODO 
-    retriver = None
     need_new_create_doc = True
-    if retriver != None:
-        print("이전에 작성된 프로젝트 문서가 있습니다.")
+    if old_doc_list != None and len(old_doc_list) > 0:
+        log("이전에 작성된 프로젝트 문서가 있습니다.")
         user_input = input("문서를 갱신하시겠습니까? (y/n) : ").strip()
         if user_input.lower() != "y":
             need_new_create_doc = False
+            log("사용자가 문서 갱신을 원하지 않습니다.")
             
-    if (retriver is None) or (need_new_create_doc is True):
+    if (old_doc_list == None) and (need_new_create_doc == True):
+        log("새로운 문서 생성 시작")
         docs_list = []
+        save_doc_file_list = []
         for file_path in source_file:
-            log(file_path)
+            log(f"파일 처리 중: {file_path}")
             file_str = file_util.read_file_to_string(file_path)
             file_str = str_util.remove_newlines(file_str)
-            new_doc = code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
-            docs_list.append(new_doc)
+            llm_document = code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
+            new_doc = {'file_name': file_path, 'file_text': file_str, 'document': llm_document}
+            docs_list.append(llm_document)
+            save_doc_file_list.append(new_doc)
         retriver = rag_module.create_retriever(docs_list,embedding)
-        #retriver.save(file_path=project_doc_file_path) TODO
+        file_util.save_object(save_doc_file_list,docs_file_name)
+        log(f"새로운 문서 생성 완료, docs_list 길이: {len(docs_list)}")
+    elif (old_doc_list != None) and (need_new_create_doc == True):
+        log("부분 갱신 시작")
+        docs_list = []
+        save_doc_file_list = []
+        for file_path in source_file:
+            log(f"파일 처리 중: {file_path}")
+            file_str = file_util.read_file_to_string(file_path)
+            file_str = str_util.remove_newlines(file_str)
+            old_doc = file_util.get_item_by_file_name(file_path, old_doc_list)
+            if old_doc != None and old_doc['file_text'] == file_str:
+                llm_document = old_doc['document']
+                log(f"기존 문서와 동일하여 LLM 스킵, file_path: {file_path}")
+            else:
+                llm_document = code_read_agent.invoke({"file_name": file_path, "file_text": file_str})
+                log(f"문서 갱신 필요, LLM 호출, file_path: {file_path}")
+            new_doc = {'file_name': file_path, 'file_text': file_str, 'document': llm_document}
+            docs_list.append(llm_document)
+            save_doc_file_list.append(new_doc)
+        retriver = rag_module.create_retriever(docs_list,embedding)
+        file_util.save_object(save_doc_file_list,docs_file_name)
+        log(f"부분 갱신 완료, docs_list 길이: {len(docs_list)}")
+    else:
+        log("기존 문서 사용")
+        docs_list = []
+        for old_doc in old_doc_list:
+            docs_list.append(old_doc['document'])
+        retriver = rag_module.create_retriever(docs_list,embedding)
+        log(f"기존 문서 사용 완료, docs_list 길이: {len(docs_list)}")
 
+    log("RAG 쿼리 시작")
     query_list = rag_query_agent.invoke({"user_requirement": order})
-    log(f"query_list : {query_list}")
     rag_doc_str = ""
     for query in query_list["query_list"]:
+        log(f"쿼리 처리 중: {query['query']}")
         docs = retriver.invoke(query['query'])
         for doc in docs:
             rag_doc_str += doc.page_content
-            log(f"loop : {doc.page_content}")
             rag_doc_str = code_compress_agent.invoke({"document": rag_doc_str})
-    log(f"project_doc : {rag_doc_str}")    
+    log(f"RAG 쿼리 완료, 최종 문서 길이: {len(rag_doc_str)}")
+    log("read_file 함수 종료")
     return {"project_doc": rag_doc_str}
         
 
