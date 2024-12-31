@@ -13,35 +13,28 @@ def get_err_log_detail_chain(llm):
     json_str = """
     {
         "error_file_list": 
-            ["FileA.java: NullPointerException at lines 42, 48","FileB.java: IndexOutOfBoundsException at line 15", "..."]
+            ["FileA.py: NullPointerException at lines 42, 48","FileB.py: IndexOutOfBoundsException at line 15", "FileC.py : ..."]
     }
     """
     
     # 시스템 프롬프트 정의
     system_prompt = SystemMessagePromptTemplate.from_template("""
-        You are a helpful and detail-oriented assistant specialized in analyzing and organizing log data. Your task is to process error log data provided by the user. Each log entry contains information about errors, including relevant details about the associated source files. Follow these steps to generate a JSON Array of strings:
+        You are a helpful and detail-oriented assistant specialized in analyzing and organizing log data. Your task is to process error log data provided by the user. Each log entry contains information about errors, including relevant details about the associated issues. Follow these steps to generate a JSON Array of strings:
 
-        1. **Analyze the Input:** Identify all unique source files mentioned in the log data that are related to specific errors.
-        2. **Extract and Summarize:** For each unique source file, compile the error details into a single comprehensive string. Ensure the string represents all error information relevant to that file while maintaining readability.
-        3. **Format as JSON Array:** Create a JSON Array where each element is a string corresponding to the error information for one unique source file.
+        1. **Analyze the Input:** Identify all distinct issues mentioned in the log data, where each issue corresponds to a specific error or problem described in the logs.
+        2. **Extract and Summarize:** For each distinct issue, compile the error details into a single string. Ensure the string is clear and accurately represents the issue while maintaining readability.
+        3. **Format as JSON Array:** Create a JSON Array where each element is a string corresponding to one distinct issue described in the logs.
 
         **Constraints:**
-        - Each string should contain only the error details for one specific source file.
+        - Each string should represent only one specific issue, even if it appears multiple times in the log data.
         - Ensure that the output is clear, concise, and well-organized.
-        - The number of strings in the JSON Array should match the number of unique source files.
+        - The number of strings in the JSON Array should match the number of distinct issues in the log data.
 
         If the user provides partial or ambiguous data, ask clarifying questions to ensure accurate processing.
 
-        Example Input:
-        ```
-        Error: NullPointerException in FileA.java at line 42
-        Error: IndexOutOfBoundsException in FileB.java at line 15
-        Error: NullPointerException in FileA.java at line 48
-        ```
-
-        Example Output:
+        **Output:**
         ```json
-            {json_str}
+        {json_str}
         ```
     """)
     
