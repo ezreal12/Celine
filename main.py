@@ -21,33 +21,28 @@ load_dotenv(override=True)
 def log(msg):
     log_util.log(msg,save_to_file=True)
 
-# Define LLM
+# Define LLM 
+# num_predict = 32768,
 base_url = os.getenv('BASE_URL')
-high_level_model = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
+high_level_model = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0, num_predict = 32768)
 high_level_model_json = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0, format='json')
 low_level_model = ChatOllama(base_url=base_url, model="gemma2:2b", temperature=0)
-low_level_model_json = ChatOllama(base_url=base_url, model="gemma2:2b", temperature=0,format='json')
+low_level_model_json = ChatOllama(base_url=base_url, model="gemma2:2b", temperature=0, format='json')
 #nomic-embed-text:latest
 embedding_model = "snowflake-arctic-embed2:latest"
 embedding = OllamaEmbeddings(base_url=base_url, model=embedding_model)
 
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
-# num_predict = 32768,
 
-
-# code_read_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-# translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-# coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-# code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
 master_agent = master_agent_module.get_master_agent_chain(high_level_model)
 master_replan_agent = master_agent_module.get_redefine_feedback_agent(high_level_model)
 master_error_fix_agent = master_agent_module.get_error_fix_agent(high_level_model)
-error_log_summury_agent = code_read_agent.get_error_log_summury_agent(low_level_model)
 
-rag_query_agent = code_read_agent.get_rag_query_chain(low_level_model)
+user_request_agent = master_agent_module.get_user_request_chain(low_level_model_json)
+error_log_agent = master_agent_module.get_err_log_detail_chain(low_level_model_json)
+
 code_compress_agent = code_read_agent.get_code_compress_chain(high_level_model)
-
 code_listup_agent = code_listup_agent.get_code_list_agent(high_level_model_json)
 new_code_agent = new_code_agent.get_new_code_agent_chain(high_level_model)
 code_update_agent = code_update_agent.get_update_code_agent_chain(high_level_model)
@@ -59,6 +54,8 @@ class GraphState(TypedDict):
     project_doc: str
     project_root: str
     order: str
+    order_detail: str
+    order_detail_list: List[str]
     plan: str
     need_read_file: bool
     source_file: List[str]
@@ -83,16 +80,32 @@ def print_state(state):
                 print("   Empty")
     print("-" * 50)
 
+def analyze_user_requests(state):
+    order = state["order"]
+    global mode
+    log(f"analyze_user_requests 함수 시작, order: {order}, mode: {mode}")
+    if mode == "1":
+        user_request_list = user_request_agent.invoke({"user_requirement": order})
+        log(f"user_request_list : {user_request_list}")
+        user_request_str = str_util.format_string_list(user_request_list['requirement'])
+        log(f"user_request_list 생성 완료, requirement: {user_request_list['requirement']}")
+        return {"order_detail_list": user_request_list['requirement'], "order_detail": user_request_str}
+    else:
+        err_log = error_log_agent.invoke({"err_log": order})
+        err_log_str = str_util.format_string_list(err_log['error_file_list'])
+        log(f"err_log 생성 완료, error_file_list: {err_log['error_file_list']}")
+        return {"order_detail_list": err_log['error_file_list'], "order_detail": err_log_str}
+    
 
 def read_file(state):
-    order = state["order"]
+    order_detail_list = state["order_detail_list"]
     source_file = state["source_file"]
     project_root = state["project_root"]
     docs_file_name = str_util.replace_slashes(project_root)
     old_doc_list = file_util.load_object(docs_file_name)
     
     log("read_file 함수 시작")
-    log(f"order: {order}")
+    log(f"order_detail_list: {order_detail_list}")
     log(f"source_file: {source_file}")
     log(f"project_root: {project_root}")
     log(f"docs_file_name: {docs_file_name}")
@@ -154,14 +167,16 @@ def read_file(state):
         log(f"기존 문서 사용 완료, docs_list 길이: {len(docs_list)}")
 
     log("RAG 쿼리 시작")
-    query_list = rag_query_agent.invoke({"user_requirement": order})
     rag_doc_str = ""
-    for query in query_list["query_list"]:
-        log(f"쿼리 처리 중: {query['query']}")
-        docs = retriver.invoke(query['query'])
+    for query in order_detail_list:
+        log(f"쿼리 처리 중: {query}")
+        docs = retriver.invoke(query)
+        log(f"docs : {docs}")
         for doc in docs:
-            rag_doc_str += doc.page_content
-            rag_doc_str = code_compress_agent.invoke({"document": rag_doc_str})
+            new_rag_doc_str = doc.page_content
+            log(f"new_rag_doc_str : {new_rag_doc_str}")
+            rag_doc_str = code_compress_agent.invoke({"doc1": rag_doc_str, "doc2": new_rag_doc_str})
+            log(f"rag_doc_str : {rag_doc_str}")
     log(f"RAG 쿼리 완료, 최종 문서 길이: {len(rag_doc_str)}")
     log("read_file 함수 종료")
     return {"project_doc": rag_doc_str}
@@ -180,11 +195,9 @@ def input_master(state):
 def mode_error_fix(state):
     global human_feedback
     log("mode_error_fix")
-    full_err_log = state["order"]
+    log_surmmury = state["order_detail"]
     project_doc = state["project_doc"]
     project_root = state["project_root"]
-    log_surmmury = error_log_summury_agent.invoke({"project_root": project_root,"err_log": full_err_log})
-    log(f"log_surmmury : {log_surmmury}")
     plan = master_error_fix_agent.invoke({"err_log": log_surmmury, "project_doc": project_doc, "project_root": project_root})
     return {"plan": plan}
 
@@ -192,18 +205,18 @@ def mode_error_fix(state):
 def mode_request(state):
     global human_feedback
     log("mode_request")
-    order = state["order"]
+    order_detail = state["order_detail"]
     project_doc = state["project_doc"]
     project_root = state["project_root"]
-    log(f"order : {order}")
+    log(f"order_detail : {order_detail}")
     log(f"project_doc : {project_doc}")
     log(f"project_root : {project_root}")
     if human_feedback is None:
-        plan = master_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root})
+        plan = master_agent.invoke({"order": order_detail, "project_doc": project_doc, "project_root": project_root})
     else:
         old_plan = state.get("plan", "")
         log("피드백 발견 "+ human_feedback)
-        plan = master_replan_agent.invoke({"order": order, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
+        plan = master_replan_agent.invoke({"order": order_detail, "project_doc": project_doc, "project_root": project_root, "feedback": human_feedback,"plan": old_plan})
     return {"plan": plan}
 
 
@@ -242,13 +255,13 @@ def code_listup(state):
 
 def update_code(state):
     log("update_code START ----------")
-    order = state["order"]
+    order_detail = state["order_detail"]
     plan = state["plan"]
     update_file = state["update_file"]
     for file in update_file:
         log("update_code : " + file)
         file_text = file_util.read_file_to_string(file)
-        new_code = code_update_agent.invoke({"file_name": file, "order": order, "plan": plan,"file_text": file_text})
+        new_code = code_update_agent.invoke({"file_name": file, "order": order_detail, "plan": plan,"file_text": file_text})
         log({file: new_code})
         if file_util.is_pass_source(new_code) is True:
             continue
@@ -259,12 +272,12 @@ def update_code(state):
 
 def create_new_code(state):
     log("create_new_code START ----------")
-    order = state["order"]
+    order_detail = state["order_detail"]
     plan = state["plan"]
     new_file = state["new_file"]
     for file in new_file:
         log("create_new_code : " + file)
-        new_code = new_code_agent.invoke({"file_name": file, "order": order, "plan": plan})
+        new_code = new_code_agent.invoke({"file_name": file, "order": order_detail, "plan": plan})
         log({file: new_code})
         new_code = file_util.extract_text_between_backticks(new_code)
         file_util.write_source_file(file,new_code,False)
@@ -273,12 +286,12 @@ def create_new_code(state):
 
 def fix_code(state):
     log("fix_code START ----------")
-    order = state["order"]
+    order_detail = state["order_detail"]
     plan = state["plan"]
     sorce_list = state["new_file"] + state["update_file"]
     for file in sorce_list:
         file_text = file_util.read_file_to_string(file)
-        new_code = code_fix_agent.invoke({"file_name": file, "order": order, "plan": plan,"file_text": file_text})
+        new_code = code_fix_agent.invoke({"file_name": file, "order": order_detail, "plan": plan,"file_text": file_text})
         log({file: new_code})
         if file_util.is_pass_source(new_code) is True:
             continue
@@ -291,6 +304,7 @@ def fix_code(state):
 
 # Workflow Configuration
 workflow = StateGraph(GraphState)
+workflow.add_node("analyze_user_requests", analyze_user_requests)
 workflow.add_node("read_file", read_file)
 workflow.add_node("input_master", input_master)
 workflow.add_node("code_listup", code_listup)
@@ -299,7 +313,8 @@ workflow.add_node("update_code", update_code)
 workflow.add_node("fix_code", fix_code)
 workflow.add_node("print_state", print_state)
 
-workflow.add_edge(START,"read_file")
+workflow.add_edge(START,"analyze_user_requests")
+workflow.add_edge("analyze_user_requests","read_file")
 workflow.add_edge("read_file","input_master")
 workflow.add_conditional_edges(
     "input_master",
