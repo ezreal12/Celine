@@ -22,31 +22,38 @@ def log(msg):
     log_util.log(msg,save_to_file=True)
 
 # Define LLM
-#model_name = "gemma2:27b-instruct-q6_K"
-model_name = "llama3:latest"
+base_url = os.getenv('BASE_URL')
+high_level_model = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0)
+high_level_model_json = ChatOllama(base_url=base_url, model="gemma2:27b-instruct-q6_K", temperature=0, format='json')
+low_level_model = ChatOllama(base_url=base_url, model="gemma2:2b", temperature=0)
+low_level_model_json = ChatOllama(base_url=base_url, model="gemma2:2b", temperature=0,format='json')
+#nomic-embed-text:latest
+embedding_model = "snowflake-arctic-embed2:latest"
+embedding = OllamaEmbeddings(base_url=base_url, model=embedding_model)
+
 human_feedback = None
 mode = None # 1 = Request , 2 = Error Debug
 # num_predict = 32768,
-base_url = os.getenv('BASE_URL')
-embedding = OllamaEmbeddings(base_url=base_url, model="nomic-embed-text:latest")
-code_read_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
-code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
-master_agent = master_agent_module.get_master_agent_chain(coder_common_llm)
-master_replan_agent = master_agent_module.get_redefine_feedback_agent(coder_common_llm)
-master_error_fix_agent = master_agent_module.get_error_fix_agent(coder_common_llm)
-error_log_summury_agent = code_read_agent.get_error_log_summury_agent(code_read_llm)
 
-rag_query_agent = code_read_agent.get_rag_query_chain(code_json_llm)
-code_compress_agent = code_read_agent.get_code_compress_chain(code_read_llm)
 
-code_listup_agent = code_listup_agent.get_code_list_agent(code_json_llm)
-new_code_agent = new_code_agent.get_new_code_agent_chain(coder_common_llm)
-code_update_agent = code_update_agent.get_update_code_agent_chain(coder_common_llm)
-code_fix_agent = code_fix_agent.get_fix_code_agent_chain(coder_common_llm)
-code_read_agent = code_read_agent.get_code_read_chain(code_read_llm)
-translator_agent = translator_agent_module.get_translator_agent_chain(translator_llm)
+# code_read_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
+# translator_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
+# coder_common_llm = ChatOllama(base_url=base_url, model=model_name, temperature=0)
+# code_json_llm = ChatOllama(base_url=base_url, model=model_name, format='json', temperature=0)
+master_agent = master_agent_module.get_master_agent_chain(high_level_model)
+master_replan_agent = master_agent_module.get_redefine_feedback_agent(high_level_model)
+master_error_fix_agent = master_agent_module.get_error_fix_agent(high_level_model)
+error_log_summury_agent = code_read_agent.get_error_log_summury_agent(low_level_model)
+
+rag_query_agent = code_read_agent.get_rag_query_chain(low_level_model)
+code_compress_agent = code_read_agent.get_code_compress_chain(high_level_model)
+
+code_listup_agent = code_listup_agent.get_code_list_agent(high_level_model_json)
+new_code_agent = new_code_agent.get_new_code_agent_chain(high_level_model)
+code_update_agent = code_update_agent.get_update_code_agent_chain(high_level_model)
+code_fix_agent = code_fix_agent.get_fix_code_agent_chain(high_level_model)
+code_read_agent = code_read_agent.get_code_read_chain(high_level_model)
+translator_agent = translator_agent_module.get_translator_agent_chain(low_level_model)
 # State Definition
 class GraphState(TypedDict):
     project_doc: str
